@@ -1,0 +1,44 @@
+{
+  "name": "wa-afterimage",
+  "version": "1.0.0",
+  "description": "Keeps the view-once photos, videos and voice notes you receive on WhatsApp, on your own computer.",
+  "keywords": [
+    "whatsapp",
+    "view-once",
+    "local-first",
+    "baileys"
+  ],
+  "homepage": "https://github.com/mad-emad/afterimage",
+  "repository": "github:mad-emad/afterimage",
+  "bugs": "https://github.com/mad-emad/afterimage/issues",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "bin": "start.js",
+  "files": [
+    "start.js",
+    "src",
+    "public",
+    "DISCLAIMER.md"
+  ],
+  "scripts": {
+    "start": "node start.js",
+    "test": "node --experimental-test-module-mocks --test",
+    "dev": "vite web",
+    "build": "vite build web"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "baileys": "7.3.1",
+    "uqr": "0.1.3"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.10.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "vite": "8.4.6"
+  }
+}

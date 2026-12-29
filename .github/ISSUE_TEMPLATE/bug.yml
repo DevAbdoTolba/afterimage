@@ -1,0 +1,31 @@
+name: Something does not work
+description: Tell us what happened, so it can be fixed.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out real messages, names, phone numbers and saved files. For a security problem, use the **Security** tab instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Open Activity, choose Copy report and paste it here. Read it first.
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, Node.js 24, Chrome 150, WhatsApp on Android
