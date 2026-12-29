@@ -53,6 +53,7 @@ const server = await startServer({
       app: ({ business }) => whatsapp.choose(business === true),
       unlink: () => whatsapp.unlink(),
       retry: ({ uid }) => whatsapp.retry(uid),
+      copies: ({ on }) => whatsapp.setCopies(on === true),
       seen({ uid }) {
         if (store.get(uid)?.status === 'saved') server.emit('message', view(store.save(uid, { seen: 1 })))
       },

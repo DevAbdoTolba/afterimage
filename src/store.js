@@ -34,6 +34,7 @@ export function openStore(dir) {
     CREATE TABLE IF NOT EXISTS logs (
       id INTEGER PRIMARY KEY, at INTEGER NOT NULL, level TEXT NOT NULL, event TEXT NOT NULL, detail TEXT
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
   `)
 
   const cache = {}
@@ -54,6 +55,9 @@ export function openStore(dir) {
     },
     forget: uid => query('DELETE FROM messages WHERE uid = ?').run(uid),
     waiting: () => query("SELECT * FROM messages WHERE payload IS NOT NULL AND status <> 'saved'").all(),
+    /** The oldest message that is saved here and still has to go to your own chat. */
+    uncopied: () => query("SELECT * FROM messages WHERE payload IS NOT NULL AND status = 'saved' ORDER BY at LIMIT 1").get(),
+    dropCopies: () => query("UPDATE messages SET payload = NULL WHERE status = 'saved'").run(),
 
     save(uid, fields) {
       const row = { chat: '', sender: '', at: Date.now(), status: 'withheld', ...this.get(uid), ...fields, uid }
@@ -90,6 +94,9 @@ export function openStore(dir) {
       return query(`INSERT INTO names VALUES (?, ?, ?) ON CONFLICT (jid) DO UPDATE SET name = excluded.name, rank = excluded.rank
         WHERE excluded.rank >= rank AND excluded.name <> name`).run(jid, name, rank).changes > 0
     },
+
+    setting: name => query('SELECT value FROM settings WHERE name = ?').get(name)?.value,
+    set: (name, value) => query('INSERT OR REPLACE INTO settings VALUES (?, ?)').run(name, value),
 
     logs: () => query(`SELECT * FROM logs ORDER BY id DESC LIMIT ${LOG_LIMIT}`).all().reverse(),
     addLog(level, event, detail) {

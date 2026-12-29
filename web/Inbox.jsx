@@ -19,7 +19,7 @@ export const Empty = ({ leaving }) => (
   </main>
 )
 
-export function Inbox({ people, person, onOpen, onView, leaving }) {
+export function Inbox({ copies, people, person, onOpen, onView, leaving }) {
   const wide = useWide()
   const [kind, setKind] = useState('all')
   const kinds = person ? KINDS.filter(([key]) => key === 'all' || person.list.some(message => message.kind === key)) : []
@@ -27,7 +27,7 @@ export function Inbox({ people, person, onOpen, onView, leaving }) {
   const tabs = kinds.length > 2 && <Tabs label="Kind" tall={!wide} value={shown} onChange={setKind} items={kinds.map(([key, words, icon]) => wide ? [key, words] : [key, words, icon])}/>
   return (
     <main className="inbox" inert={leaving}>
-      {(wide || !person) && <People people={people} open={person?.id} onOpen={onOpen}/>}
+      {(wide || !person) && <People copies={copies} people={people} open={person?.id} onOpen={onOpen}/>}
       {!wide && person && <Button icon="back" label="Back" className="back" onClick={() => onOpen()}/>}
       {tabs && <div className="kinds">{tabs}</div>}
       {person && <Chat key={person.id} person={person} kind={shown} onView={onView}/>}
@@ -51,7 +51,7 @@ export function Rehearsal() {
   return <div className="rehearsal" inert><Inbox people={people} person={people[0]}/><span className="face"><img src={face} alt=""/></span></div>
 }
 
-function People({ people, open, onOpen }) {
+function People({ copies, people, open, onOpen }) {
   const [words, setWords] = useState('')
   const found = people.filter(({ chat }) => `${nameOf(chat)} ${chat.number ?? ''}`.toLowerCase().includes(words.trim().toLowerCase()))
   const saved = people.flatMap(({ list }) => list).filter(({ status }) => status === 'saved')
@@ -74,7 +74,7 @@ function People({ people, open, onOpen }) {
           })}
           {!found.length && <li className="none">No one matches.</li>}
         </Scroll>
-        <p className="stored"><Icon name="lock"/><span>{saved.length} saved, {sizeOf(saved)}</span><span>Only on this computer</span></p>
+        <p className="stored"><Icon name="lock"/><span>{saved.length} saved, {sizeOf(saved)}</span><span>{copies === false ? 'Only on' : 'On'} this computer</span></p>
       </nav>
     </Glass>
   )

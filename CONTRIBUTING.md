@@ -23,7 +23,7 @@ To keep your own messages out of the way, set `AFTERIMAGE_DIR` to an empty folde
 ```
 start.js          checks Node.js, installs packages, starts the app
 src/app.js        connects the parts below
-src/whatsapp.js   connection, capture, downloads
+src/whatsapp.js   connection, capture, downloads, copies to your own chat
 src/once.js       finds view-once media inside a message
 src/store.js      SQLite database, media and profile pictures
 src/log.js        one log for the page and the terminal

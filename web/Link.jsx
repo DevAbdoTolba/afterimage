@@ -7,7 +7,7 @@ import { HELP, STOPPED } from './words.js'
 const SHARE = .665 // of the round plate; its corners still clear the edge
 
 /** The code floats in a lens over the pupil. `world` keeps the pupil behind it. On its way out the plate closes onto the pupil and lights it. */
-export function Link({ world, state: { phase, qr, code, business, linked }, saved, onBrowse, leaving }) {
+export function Link({ world, state: { phase, qr, code, business, linked, copies }, saved, onBrowse, leaving }) {
   const lens = useRef(null)
   const canvas = useRef(null)
   const drawing = useRef(null)
@@ -73,7 +73,7 @@ export function Link({ world, state: { phase, qr, code, business, linked }, save
       <footer>
         {saved
           ? <Button icon="photo" onClick={onBrowse}>Open saved messages</Button>
-          : <p><span><Icon name="lock"/>Messages are saved only on this computer</span><small>Not made by WhatsApp. It may restrict accounts that use unofficial apps.</small></p>}
+          : <p><span><Icon name="lock"/>{copies === false ? 'Saved only on this computer' : 'Saved here and sent to your own chat'}</span><small>Not made by WhatsApp. It may restrict accounts that use unofficial apps.</small></p>}
       </footer>
     </main>
   )

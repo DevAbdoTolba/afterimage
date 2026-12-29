@@ -5,7 +5,7 @@ import { Activity } from './Activity.jsx'
 import { Eye } from './Eye.jsx'
 import { Empty, Inbox, Rehearsal, peopleOf } from './Inbox.jsx'
 import { Link } from './Link.jsx'
-import { MeltItem, MeltMenu } from './Melt.jsx'
+import { MeltItem, MeltMenu, MeltSwitch } from './Melt.jsx'
 import { connect, now, send, useData } from './store.js'
 import { Button, Confirm, Glass, Scene, Stay, Toasts, still, useRoomy, useWide } from './ui.jsx'
 import { newPicture } from './react-bits/GlassSurface.jsx'
@@ -100,7 +100,7 @@ function App() {
     {!ready && <Rehearsal/>}
     <Stay ms={700}>{screen === 'link' && <Link world={world} state={state} saved={!empty} onBrowse={() => setBrowsing(true)}/>}</Stay>
     <Stay ms={260}>{screen === 'inbox' && empty && <Empty/>}</Stay>
-    <Stay ms={260}>{screen === 'inbox' && !empty && <Inbox people={people} person={person} onOpen={setOpen} onView={show}/>}</Stay>
+    <Stay ms={260}>{screen === 'inbox' && !empty && <Inbox copies={state.copies} people={people} person={person} onOpen={setOpen} onView={show}/>}</Stay>
 
     <div className="brand">
       <Eye awake={!bad}/>
@@ -109,9 +109,10 @@ function App() {
     </div>
     <div className="bar">
       <Button icon="activity" label={roomy ? undefined : 'Activity'} count={unread} onClick={() => { setRead(problems.at(-1)?.at ?? 0); setActivity(true) }}>{roomy && 'Activity'}</Button>
-      {actions.length > 0 && (
+      {state.phase !== 'gone' && (
         <MeltMenu icon="more" label="Menu">
           {state.me && <p dir="auto">{state.me.name ?? 'Linked phone'}<small>{state.me.number}</small></p>}
+          <MeltSwitch icon="phone" on={state.copies !== false} onChange={on => send('copies', { on })}>Send to my own chat</MeltSwitch>
           {actions.map(([icon, words, run, danger]) => <MeltItem key={words} icon={icon} danger={danger} onClick={run}>{words}</MeltItem>)}
         </MeltMenu>
       )}

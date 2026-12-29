@@ -108,6 +108,11 @@ export function MeltMenu({ icon, label, children }) {
   )
 }
 
+/** An item that is on or off. The menu stays open, so the change can be seen. */
+export const MeltSwitch = ({ icon, on, onChange, children }) => (
+  <Menu.CheckboxItem checked={on} onCheckedChange={onChange}><Icon name={icon}/><span>{children}</span><i className="switch"/></Menu.CheckboxItem>
+)
+
 export const MeltItem = ({ icon, danger, children, ...rest }) => (
   <Menu.Item className={danger ? 'danger' : ''} {...rest}><Icon name={icon}/><span>{children}</span></Menu.Item>
 )

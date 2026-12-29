@@ -1,4 +1,4 @@
-// The WhatsApp side: link this computer, stay connected, save every view-once item that arrives.
+// The WhatsApp side: link this computer, stay connected, save every view-once item that arrives, send a copy to your own chat.
 import { createWriteStream, rmSync } from 'node:fs'
 import { rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -18,6 +18,7 @@ const MAX_BYTES = 256 * 1024 * 1024
 const A_DAY = 24 * 60 * 60 * 1000
 const RETRY_AFTER = [2_000, 15_000, 60_000]
 const PARALLEL = 3
+const PAUSE = 2_000 // between two copies, so that many at once do not leave in one burst
 const OPEN_WITHIN = 14 * A_DAY // WhatsApp throws away a view-once message that nobody opened by then
 const OUTDATED = 405
 const CODE_ROUNDS = 10 // about 25 minutes of QR codes on an open page before it waits for a click
@@ -44,6 +45,12 @@ ClientPayload.fromObject = payload => introduce(business
   : payload)
 const codeFor = qr => (business ? qr.replace(/,\d+$/, ',1') : qr) // the last field names the kind of device
 
+/** What is kept of a message once its file is here: how it looks in a chat, without the keys that open it on WhatsApp. */
+function lookOf(message) {
+  const [[type, { waveform, jpegThumbnail }]] = Object.entries(message)
+  return proto.Message.encode({ [type]: { waveform, jpegThumbnail } }).finish()
+}
+
 async function* capped(source) {
   let total = 0
   for await (const chunk of source) {
@@ -60,7 +67,8 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
   let rounds = 0
   let turn = Promise.resolve()
 
-  const setState = next => onState(state = { ...next, business, linked: Boolean(session?.state.creds.me) })
+  const copies = () => store.setting('copies') !== 'off'
+  const setState = next => onState(state = { ...next, business, copies: copies(), linked: Boolean(session?.state.creds.me) })
   const me = () => [sock?.user?.id, sock?.user?.lid].filter(Boolean).map(jidNormalizedUser)
 
   // ---------------------------------------------------------------- connection
@@ -91,7 +99,12 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
     sock.ev.on('groups.upsert', learnGroups)
     sock.ev.on('groups.update', learnGroups)
     sock.ev.on('messages.upsert', ({ messages, type }) => takeAll(messages, type === 'notify' ? 'live' : 'while offline'))
-    sock.ev.on('messages.update', updates => takeAll(updates.map(({ key, update }) => ({ ...update, key })), 'update'))
+    sock.ev.on('messages.update', updates => {
+      takeAll(updates.map(({ key, update }) => ({ ...update, key })), 'update')
+      for (const { key, update } of updates) {
+        if (key.fromMe && update.status === proto.WebMessageInfo.Status.ERROR) log.error('WhatsApp refused a copy for your own chat', { code: update.messageStubParameters?.[0] })
+      }
+    })
     sock.ev.on('messaging-history.set', ({ messages, contacts, syncType }) => {
       learnNames(contacts)
       log.debug('History received', { messages: messages.length, syncType })
@@ -107,7 +120,9 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
     await session?.saveCreds()
     session?.close()
     session = undefined
-    if (forget) for (const end of ['', '-wal', '-shm']) rmSync(join(store.dir, `session.db${end}`), { force: true })
+    if (!forget) return
+    store.dropCopies() // the next account has another chat
+    for (const end of ['', '-wal', '-shm']) rmSync(join(store.dir, `session.db${end}`), { force: true })
   }
 
   /** One at a time, so a quick second click cannot open two connections. */
@@ -139,6 +154,7 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
       setState({ phase: 'online', me: { name: sock.user.name || sock.user.notify, number: `+${jid.split('@')[0]}` } })
       log.info('Connected to WhatsApp')
       for (const row of store.waiting()) enqueue(row.uid)
+      sendCopies()
       asked.clear()
       for (const row of store.withheld(Date.now() - OPEN_WITHIN)) askPhone(row.chat)
       onChange()
@@ -354,7 +370,8 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
       if (!row?.payload || stopping) return
       const file = store.mediaPath(uid)
       try {
-        const stream = await downloadMediaMessage(proto.WebMessageInfo.decode(row.payload), 'stream', {}, {
+        const original = proto.WebMessageInfo.decode(row.payload)
+        const stream = await downloadMediaMessage(original, 'stream', {}, {
           logger: log.library,
           // Expired media: Baileys asks the phone to upload it again. A phone that is off never answers.
           reuploadRequest: message => Promise.race([
@@ -366,9 +383,10 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
         if (!store.get(uid)?.payload) return rmSync(`${file}.part`, { force: true }) // deleted meanwhile
         await rename(`${file}.part`, file)
         const { size } = await stat(file)
-        store.save(uid, { status: 'saved', size, payload: null, reason: null })
+        store.save(uid, { status: 'saved', size, payload: copies() ? lookOf(original.message) : null, reason: null })
         onMessage(uid)
-        return log.info('Saved', { id: uid, kind: row.kind, bytes: size, attempt: attempt + 1 })
+        log.info('Saved', { id: uid, kind: row.kind, bytes: size, attempt: attempt + 1 })
+        return void sendCopies()
       } catch (error) {
         rmSync(`${file}.part`, { force: true })
         if (stopping || !store.get(uid)?.payload) return
@@ -386,6 +404,56 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
     }
   }
 
+  // -------------------------------------------------------------------- copies
+
+  let copying = false
+
+  /** Sends what was saved to your own chat, one after another, so that you can open it on your phone as well. */
+  async function sendCopies() {
+    if (copying) return
+    copying = true
+    for (let row, failed = 0; !stopping && state.phase === 'online' && (row = store.uncopied());) {
+      const detail = { id: row.uid, kind: row.kind, attempt: failed + 1 }
+      try {
+        await sendCopy(row)
+        if (stopping) return
+        log.info('Sent to your own chat', detail)
+      } catch (error) {
+        if (stopping) return
+        Object.assign(detail, describe(error))
+        if (failed < RETRY_AFTER.length) {
+          log.warn('It could not be sent to your own chat. Trying again', detail)
+          await wait(RETRY_AFTER[failed++])
+          continue
+        }
+        log.error('It could not be sent to your own chat', detail)
+      }
+      store.save(row.uid, { payload: null })
+      failed = 0
+      await wait(PAUSE)
+    }
+    copying = false
+  }
+
+  async function sendCopy({ uid, chat, sender, kind, mime, seconds, width, height, caption, payload }) {
+    const own = me().find(isPnUser) ?? me()[0]
+    const from = [store.name(sender) ?? (isPnUser(sender) ? `+${sender.split('@')[0]}` : 'Unknown number'), isJidGroup(chat) && store.name(chat)].filter(Boolean).join('\n')
+    const { waveform, jpegThumbnail } = Object.values(proto.Message.decode(payload))[0]
+    const content = {
+      [{ photo: 'image', video: 'video', voice: 'audio' }[kind]]: { url: store.mediaPath(uid) },
+      // For anything undefined here Baileys would put a readable copy of the file in the temporary folder and look there.
+      seconds, width, height, waveform: waveform ?? null, jpegThumbnail: jpegThumbnail ?? null,
+      ...(kind === 'voice'
+        ? mime === 'audio/ogg' ? { ptt: true } : { mimetype: mime }
+        : { mimetype: mime, caption: [from, caption].filter(Boolean).join('\n\n') })
+    }
+    const sent = await sock.sendMessage(own, content, { mediaUploadTimeoutMs: 600_000 })
+    if (kind !== 'voice') return
+    // A voice note has no caption. No preview either: the name is whatever its owner made it, also a link.
+    await sock.sendMessage(own, { text: from, linkPreview: null }, { quoted: sent })
+      .catch(error => log.warn('The name could not be added to a voice note', describe(error)))
+  }
+
   return {
     start,
     renew,
@@ -394,10 +462,16 @@ export function createWhatsApp({ store, log, onState, onMessage, onChange, isWat
     /** Sign this computer out of WhatsApp. Saved messages stay. */
     unlink: () => sock.logout(),
     retry(uid) {
-      if (!store.get(uid)?.payload) return
+      if (store.get(uid)?.status !== 'failed') return
       store.save(uid, { status: 'saving', reason: null })
       onMessage(uid)
       enqueue(uid)
+    },
+    /** Whether what is saved from now on also goes to your own chat. */
+    setCopies(on) {
+      store.set('copies', on ? 'on' : 'off')
+      if (!on) store.dropCopies()
+      setState(state)
     },
     async stop() {
       stopping = true

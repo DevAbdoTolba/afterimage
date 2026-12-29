@@ -277,16 +277,20 @@ body:has(.side) .status { margin-left: auto; animation: fade .7s }
 .menu { padding: 10px; outline: 0 }
 .menu p { padding: 6px 12px 14px; margin-bottom: 8px; border-bottom: 1px solid var(--hair); font-weight: 500 }
 .menu p small { display: block; font-weight: 400 }
-.menu [role='menuitem'] { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px 10px 12px; border-radius: 22px; cursor: pointer; outline: 0 }
-.menu [role='menuitem'][data-highlighted] { background: var(--fill-more) }
+.menu [role^='menuitem'] { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px 10px 12px; border-radius: 22px; cursor: pointer; outline: 0 }
+.menu [role^='menuitem'][data-highlighted] { background: var(--fill-more) }
 /* One light slides to the item under the mouse. */
 .glow { display: none }
 @supports (anchor-name: --a) and (top: anchor(top)) {
-  .menu [role='menuitem'][data-highlighted] { background: none; anchor-name: --lit }
+  .menu [role^='menuitem'][data-highlighted] { background: none; anchor-name: --lit }
   .glow { display: block; position: absolute; position-anchor: --lit; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); border-radius: 22px; background: var(--fill-more); opacity: 0; transition: opacity .2s, inset .32s var(--spring) }
   .menu:has([data-highlighted]) .glow { opacity: 1 }
 }
-.menu [role='menuitem'] span { overflow-wrap: anywhere; min-width: 0 }
+.menu [role^='menuitem'] span { overflow-wrap: anywhere; min-width: 0 }
+.switch { flex: none; width: 38px; height: 22px; padding: 3px; margin-left: auto; border-radius: 11px; background: var(--fill-more); transition: background .2s }
+.switch::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 8px; background: #f2fbf6; transition: transform .32s var(--spring) }
+[aria-checked='true'] > .switch { background: var(--green) }
+[aria-checked='true'] > .switch::before { transform: translateX(16px) }
 .danger { color: var(--rose) !important }
 
 .confirm { position: fixed !important; z-index: 21; inset: 0; margin: auto; height: fit-content !important; outline: 0; transition: opacity .2s var(--out), transform .46s var(--spring) }

@@ -2,7 +2,7 @@
 
 # Afterimage
 
-Afterimage saves the view-once photos, videos and voice notes you get on WhatsApp, on your own computer. Link your phone once. While it runs, it sorts new messages by person and keeps each one covered until you open it.
+Afterimage saves the view-once photos, videos and voice notes you get on WhatsApp, on your own computer. Link your phone once. While it runs, it sorts new messages by person, keeps each one covered until you open it, and sends a copy to your own chat so you can open it on your phone.
 
 > **Afterimage is unofficial.** It is not made by, connected to or approved by WhatsApp or Meta. WhatsApp's terms do not allow apps like this one, and WhatsApp may restrict or ban an account that uses it. Read the [disclaimer](DISCLAIMER.md) before you link your phone.
 
@@ -27,9 +27,17 @@ That installs what is missing, starts Afterimage and opens the page. Choose **Wh
 
 ![Saved messages: people on the left, their covered photos, videos and voice notes on the right](.github/inbox.webp)
 
+## On your phone
+
+Each message it saves also goes to the chat you have with yourself on WhatsApp, as an ordinary photo, video or voice note with the name of the sender. You can open it there as often as you like. Nobody else gets it.
+
+- **To turn this off,** open the menu and switch off **Send to my own chat**. You can do that before you link, too.
+- **The copy is an ordinary message.** It shows on all your linked devices, it can be in your chat backup and your phone may add it to your gallery. Deleting a message in Afterimage does not delete its copy.
+- WhatsApp usually does not notify you about messages you send yourself.
+
 ## Your data
 
-- **Everything stays on your computer.** Files, names, profile pictures and the WhatsApp session live in `.afterimage` in your home folder. The page is served to this computer only. Afterimage talks to WhatsApp and to nobody else. There is no account and no tracking.
+- **Everything stays on your computer,** except the copies above. Files, names, profile pictures and the WhatsApp session live in `.afterimage` in your home folder. The page is served to this computer only. Afterimage talks to WhatsApp and to nobody else. There is no account and no tracking.
 - **That folder is private, and it is not encrypted.** Anyone who copies `session.db` can read your WhatsApp. Do not share it or put it in a synced folder.
 - **To remove everything,** choose **Unlink this phone** in the menu, stop Afterimage, then delete `.afterimage` and this folder.
 

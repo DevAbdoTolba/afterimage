@@ -19,11 +19,13 @@ const dir = mkdtempSync(join(tmpdir(), 'afterimage-'))
 const store = openStore(dir)
 const states = []
 const asked = []
+const sent = []
 let sock
 let options
 let whatsapp
 let face = async () => 'data:image/jpeg;base64,ZmFjZQ=='
 let download = async () => Readable.from([Buffer.from('pixels')])
+let deliver = async () => {}
 
 before(async () => {
   const { default: _, ...rest } = baileys
@@ -36,7 +38,14 @@ before(async () => {
       signalRepository: { lidMapping: { getPNForLID: async lid => (lid === MONA_LID ? MONA : null) } },
       fetchMessageHistory: async (count, { remoteJid }) => { asked.push(remoteJid) },
       profilePictureUrl: (...args) => face(...args),
-      groupMetadata: async id => ({ id, subject: 'Weekend trip' })
+      groupMetadata: async id => ({ id, subject: 'Weekend trip' }),
+      async sendMessage(jid, content, options) {
+        await deliver()
+        const upload = async () => ({ mediaUrl: 'https://mmg.whatsapp.net/v/new', directPath: '/v/new' })
+        const message = await baileys.generateWAMessage(jid, content, { userJid: this.user.id, upload, logger: given.logger, ...options })
+        sent.push(message)
+        return message
+      }
     }),
     namedExports: { ...rest, downloadMediaMessage: (...args) => download(...args) }
   })
@@ -53,8 +62,8 @@ after(async () => {
 
 const photo = { imageMessage: { mimetype: 'image/jpeg', mediaKey: Buffer.alloc(32, 1), directPath: '/v/x', fileLength: 6, caption: 'hi' } }
 const receive = (key, message, extra) => sock.ev.emit('messages.upsert', { type: 'notify', messages: [{ key: { remoteJid: MONA, fromMe: false, ...key }, message, messageTimestamp: 1_760_000_000, pushName: 'Mona', ...extra }] })
-const until = async check => {
-  for (let i = 0; i < 100; i++) {
+const until = async (check, tries = 100) => {
+  for (let i = 0; i < tries; i++) {
     if (check()) return
     await new Promise(resolve => setTimeout(resolve, 20))
   }
@@ -98,7 +107,8 @@ test('saves a view-once photo as it arrives, without a reply', async () => {
   assert.equal(saved.chat, MONA)
   assert.equal(saved.caption, 'hi')
   assert.equal(saved.at, 1_760_000_000_000)
-  assert.equal(saved.payload, null, 'media keys are thrown away once the file is here')
+  const { imageMessage } = baileys.proto.Message.decode(saved.payload)
+  assert.ok(imageMessage && !imageMessage.mediaKey && !imageMessage.directPath, 'media keys are thrown away once the file is here')
   assert.equal(readFileSync(store.mediaPath(uidOf('LIVE')), 'utf8'), 'pixels')
   assert.equal(store.name(MONA), 'Mona')
 })
@@ -208,4 +218,47 @@ test('shows the QR code, then the account', async () => {
   sock.ev.emit('connection.update', { connection: 'open' })
   await until(() => states.at(-1).phase === 'online')
   assert.deepEqual(states.at(-1).me, { name: 'Me', number: '+201000000000' })
+})
+
+const voice = { audioMessage: { mimetype: 'audio/ogg; codecs=opus', mediaKey: Buffer.alloc(32, 1), directPath: '/v/x', fileLength: 6, seconds: 4, waveform: Buffer.from([1, 50, 99]), viewOnce: true } }
+
+test('sends what it saves to my own chat, and only from now on', async () => {
+  await until(() => sent.length === 1) // what was waiting goes out once it is connected, one after another
+  whatsapp.setCopies(false)
+  assert.equal(states.at(-1).copies, false)
+  assert.equal(store.uncopied(), undefined)
+  receive({ id: 'UNSENT' }, { viewOnceMessageV2: { message: photo } })
+  await until(() => row('UNSENT')?.status === 'saved')
+  assert.equal(row('UNSENT').payload, null)
+
+  whatsapp.setCopies(true)
+  assert.equal(states.at(-1).copies, true)
+  let refused = 0
+  deliver = async () => { if (!refused++) throw new Error('Connection Closed') }
+  sent.length = 0
+  receive({ id: 'COPY', remoteJid: GROUP, participant: MONA }, { viewOnceMessageV2: { message: photo } })
+  await until(() => sent.length === 1, 400)
+  const [{ key, message: { imageMessage } }] = sent
+  assert.equal(key.remoteJid, ME)
+  assert.equal(imageMessage.caption, 'Mona Adel\nWeekend trip\n\nhi')
+  assert.equal(imageMessage.directPath, '/v/new', 'a new upload, not the file of the original')
+  assert.ok(!imageMessage.viewOnce)
+  await until(() => row('COPY').payload === null)
+})
+
+test('sends a voice note as one, and says who it is from', async () => {
+  sent.length = 0
+  receive({ id: 'VOICE' }, voice)
+  await until(() => sent.length === 2, 400)
+  const [{ message: { audioMessage }, key }, { message: { extendedTextMessage } }] = sent
+  assert.ok(audioMessage.ptt && !audioMessage.viewOnce)
+  assert.equal(audioMessage.mimetype, 'audio/ogg; codecs=opus')
+  assert.equal(audioMessage.seconds, 4)
+  assert.deepEqual([...audioMessage.waveform], [1, 50, 99])
+  assert.equal(extendedTextMessage.text, 'Mona Adel')
+  assert.equal(extendedTextMessage.contextInfo.stanzaId, key.id)
+
+  sock.ev.emit('messages.upsert', { type: 'append', messages: [...sent] })
+  await new Promise(resolve => setTimeout(resolve, 60))
+  for (const { key } of sent) assert.equal(row(key.id), undefined, 'its own copies are not saved again')
 })
