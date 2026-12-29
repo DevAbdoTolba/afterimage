@@ -2,6 +2,7 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { Drawer } from '@base-ui/react/drawer'
 import { ScrollArea } from '@base-ui/react/scroll-area'
+import { Switch as BaseSwitch } from '@base-ui/react/switch'
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
 import { Toast } from '@base-ui/react/toast'
 import { cloneElement, createContext, useContext, useEffect, useRef, useState } from 'react'
@@ -68,6 +69,24 @@ export function Tabs({ items, value, onChange, label, tall }) {
     </BaseTabs.Root>
   )
 }
+
+/** The moving part of a switch. The drop answers to the mouse itself, so what holds it must not hear that click as well. */
+export const Flip = ({ on, onChange }) => {
+  const mine = event => { if (event.detail) event.stopPropagation() }
+  return (
+    <Glass bare width={63} height={28} radius={14} className="switch" onClick={mine} onMouseUp={mine}>
+      <div className="groove"/>
+      <GlassLens control="switch" inset={2} value={Number(on)} onChange={next => onChange(next === 1)}/>
+    </Glass>
+  )
+}
+
+/** A switch and its name in one capsule, for the page itself. All of it can be pressed. In a menu the name is plain text. */
+export const Toggle = ({ on, onChange, children }) => (
+  <Glass height={44}>
+    <BaseSwitch.Root checked={on} onCheckedChange={onChange} render={<div/>} className="toggle"><span>{children}</span><Flip on={on} onChange={onChange}/></BaseSwitch.Root>
+  </Glass>
+)
 
 export const Search = ({ label, value, onChange }) => (
   <label className="search"><Icon name="search"/><input type="search" placeholder={label} aria-label={label} value={value} onChange={event => onChange(event.target.value)}/></label>

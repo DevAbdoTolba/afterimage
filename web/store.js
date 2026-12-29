@@ -18,6 +18,9 @@ export const send = (action, body = {}) => fetch(`/api/${action}`, {
 }).then(response => { if (!response.ok) throw new Error(`${action} answered ${response.status}`) })
   .catch(error => problem(`The page could not finish: ${error.message}`))
 
+/** Whether what is saved from now on also goes to your own chat. */
+export const sendCopies = on => send('copies', { on })
+
 /** `onArrive` runs when a message that was not here before has been saved. */
 export function connect(onArrive) {
   const events = new EventSource('/api/live')

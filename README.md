@@ -31,7 +31,7 @@ That installs what is missing, starts Afterimage and opens the page. Choose **Wh
 
 Each message it saves also goes to the chat you have with yourself on WhatsApp, as an ordinary photo, video or voice note with the name of the sender. You can open it there as often as you like. Nobody else gets it.
 
-- **To turn this off,** open the menu and switch off **Send to my own chat**. You can do that before you link, too.
+- **To turn this off,** switch off **Send to my own chat** in the menu. You can do that before you link, too. In a narrow window the switch is under the code.
 - **The copy is an ordinary message.** It shows on all your linked devices, it can be in your chat backup and your phone may add it to your gallery. Deleting a message in Afterimage does not delete its copy.
 - WhatsApp usually does not notify you about messages you send yourself.
 

@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu'
 import { useEffect, useRef, useState } from 'react'
-import { Glass, Icon, Row, still } from './ui.jsx'
+import { Flip, Glass, Icon, Row, still } from './ui.jsx'
 
 const mix = (from, to, share) => from + (to - from) * share
 const clamp = value => Math.min(1, Math.max(0, value))
@@ -45,7 +45,7 @@ function useSprings(start) {
 }
 
 const BUTTON = 44
-const WIDE = 280
+const WIDE = 304
 
 /** A round button that melts into its menu and back, as glass does in React Bits. The menu opens over the button, from its top right corner. */
 export function MeltMenu({ icon, label, children }) {
@@ -110,7 +110,7 @@ export function MeltMenu({ icon, label, children }) {
 
 /** An item that is on or off. The menu stays open, so the change can be seen. */
 export const MeltSwitch = ({ icon, on, onChange, children }) => (
-  <Menu.CheckboxItem checked={on} onCheckedChange={onChange}><Icon name={icon}/><span>{children}</span><i className="switch"/></Menu.CheckboxItem>
+  <Menu.CheckboxItem checked={on} onCheckedChange={onChange}><Icon name={icon}/><span>{children}</span><Flip on={on} onChange={onChange}/></Menu.CheckboxItem>
 )
 
 export const MeltItem = ({ icon, danger, children, ...rest }) => (

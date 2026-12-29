@@ -6,7 +6,7 @@ import { Eye } from './Eye.jsx'
 import { Empty, Inbox, Rehearsal, peopleOf } from './Inbox.jsx'
 import { Link } from './Link.jsx'
 import { MeltItem, MeltMenu, MeltSwitch } from './Melt.jsx'
-import { connect, now, send, useData } from './store.js'
+import { connect, now, send, sendCopies, useData } from './store.js'
 import { Button, Confirm, Glass, Scene, Stay, Toasts, still, useRoomy, useWide } from './ui.jsx'
 import { newPicture } from './react-bits/GlassSurface.jsx'
 import { veilOf } from './veil.js'
@@ -87,6 +87,7 @@ function App() {
     setView({ uid, veil, from })
   }
 
+  const aside = screen === 'link' && !wide // the switch lies on the page there, not in the menu
   const actions = [
     !state.linked && screen === 'inbox' && ['link', 'Link a phone', () => setBrowsing(false)],
     state.phase === 'online' && ['unlink', 'Unlink this phone', () => setAsk({ title: 'Unlink from WhatsApp?', text: 'Saved messages stay. New ones stop until you scan a code again.', action: 'Unlink', run: () => send('unlink') })],
@@ -109,10 +110,10 @@ function App() {
     </div>
     <div className="bar">
       <Button icon="activity" label={roomy ? undefined : 'Activity'} count={unread} onClick={() => { setRead(problems.at(-1)?.at ?? 0); setActivity(true) }}>{roomy && 'Activity'}</Button>
-      {state.phase !== 'gone' && (
+      {state.phase !== 'gone' && (!aside || actions.length > 0) && (
         <MeltMenu icon="more" label="Menu">
           {state.me && <p dir="auto">{state.me.name ?? 'Linked phone'}<small>{state.me.number}</small></p>}
-          <MeltSwitch icon="phone" on={state.copies !== false} onChange={on => send('copies', { on })}>Send to my own chat</MeltSwitch>
+          {!aside && <MeltSwitch icon="phone" on={state.copies !== false} onChange={sendCopies}>Send to my own chat</MeltSwitch>}
           {actions.map(([icon, words, run, danger]) => <MeltItem key={words} icon={icon} danger={danger} onClick={run}>{words}</MeltItem>)}
         </MeltMenu>
       )}

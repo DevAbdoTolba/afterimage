@@ -41,7 +41,7 @@ export const STATUS = {
 
 export const HELP = {
   starting: ['One moment', 'Getting a code from WhatsApp.'],
-  qr: ['Scan with your phone', 'Open Linked devices in the app and tap Link a device.'],
+  qr: ['Scan with your phone', 'Open Linked devices in WhatsApp.'],
   linking: ['Linking', 'Keep WhatsApp open on your phone.'],
   expired: ['This code has expired', 'Get a new one to continue.'],
   offline: ['No connection', 'Trying to reach WhatsApp again.'],

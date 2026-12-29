@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { createCode } from './code.js'
-import { send } from './store.js'
-import { Button, Glass, Icon, Tabs, still } from './ui.jsx'
+import { send, sendCopies } from './store.js'
+import { Button, Glass, Icon, Tabs, Toggle, still, useWide } from './ui.jsx'
 import { HELP, STOPPED } from './words.js'
 
 const SHARE = .665 // of the round plate; its corners still clear the edge
 
 /** The code floats in a lens over the pupil. `world` keeps the pupil behind it. On its way out the plate closes onto the pupil and lights it. */
 export function Link({ world, state: { phase, qr, code, business, linked, copies }, saved, onBrowse, leaving }) {
+  const wide = useWide()
   const lens = useRef(null)
   const canvas = useRef(null)
   const drawing = useRef(null)
   const [plain, setPlain] = useState(false) // no 3D here: an ordinary code still works
   const [title, help] = HELP[phase] ?? HELP.starting
+  const app = business ? 'WhatsApp Business' : 'WhatsApp'
   const spent = ['expired', 'stopped', 'offline', 'gone'].includes(phase)
 
   useEffect(() => {
@@ -64,16 +66,17 @@ export function Link({ world, state: { phase, qr, code, business, linked, copies
       <div className="words" role="status">
         <div key={phase}>
           <h1>{title}</h1>
-          <p>{(phase === 'stopped' && STOPPED[code]) || help}</p>
+          <p>{(phase === 'stopped' && STOPPED[code]) || help.replace('WhatsApp', app)}</p>
         </div>
       </div>
       <div className="which" data-off={linked || !['starting', 'qr', 'expired'].includes(phase)}>
         <Tabs label="App on your phone" value={business ? 'business' : 'ordinary'} onChange={app => send('app', { business: app === 'business' })} items={[['ordinary', 'WhatsApp'], ['business', 'WhatsApp Business']]}/>
+        {!wide && <Toggle on={copies !== false} onChange={sendCopies}>Send to my own chat</Toggle>}
       </div>
       <footer>
         {saved
           ? <Button icon="photo" onClick={onBrowse}>Open saved messages</Button>
-          : <p><span><Icon name="lock"/>{copies === false ? 'Saved only on this computer' : 'Saved here and sent to your own chat'}</span><small>Not made by WhatsApp. It may restrict accounts that use unofficial apps.</small></p>}
+          : <p>{wide && <span><Icon name="lock"/>{copies === false ? 'Saved only on this computer' : 'Saved here and sent to your own chat'}</span>}<span>Unofficial. WhatsApp may restrict accounts.</span></p>}
       </footer>
     </main>
   )
