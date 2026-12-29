@@ -91,7 +91,8 @@ export async function startServer({ port, dir, api, onError }) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
         if (pages.size >= ROOM) emit('rest') // tabs that nobody looks at leave
         if (pages.size >= ROOM + 2) pages.values().next().value.end() // the browser has frozen them
-        res.write(`event: snapshot\ndata: ${JSON.stringify({ ...api.snapshot(), script })}\n\n`)
+        res.write(`event: script\ndata: ${JSON.stringify(script)}\n\n`) // once: a tab from before an update reloads itself
+        res.write(`event: snapshot\ndata: ${JSON.stringify(api.snapshot())}\n\n`)
         pages.add(res)
         res.on('close', () => pages.delete(res))
         return api.onWatch()

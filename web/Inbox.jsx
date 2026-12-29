@@ -12,29 +12,43 @@ export const peopleOf = messages => {
   return [...Map.groupBy(all, message => message.chat.id)].map(([id, list]) => ({ id, chat: list[0].chat, list }))
 }
 
-export function Inbox({ people, person, onOpen, onView }) {
+export const Empty = ({ leaving }) => (
+  <main className="empty" inert={leaving}>
+    <h1>No messages yet</h1>
+    <p>View-once photos, videos and voice notes appear here as they arrive.</p>
+  </main>
+)
+
+export function Inbox({ people, person, onOpen, onView, leaving }) {
   const wide = useWide()
   const [kind, setKind] = useState('all')
-
-  if (!people.length) {
-    return (
-      <main className="empty">
-        <h1>No messages yet</h1>
-        <p>View-once photos, videos and voice notes appear here as they arrive.</p>
-      </main>
-    )
-  }
   const kinds = person ? KINDS.filter(([key]) => key === 'all' || person.list.some(message => message.kind === key)) : []
   const shown = kinds.some(([key]) => key === kind) ? kind : 'all'
   const tabs = kinds.length > 2 && <Tabs label="Kind" tall={!wide} value={shown} onChange={setKind} items={kinds.map(([key, words, icon]) => wide ? [key, words] : [key, words, icon])}/>
   return (
-    <main className="inbox">
+    <main className="inbox" inert={leaving}>
       {(wide || !person) && <People people={people} open={person?.id} onOpen={onOpen}/>}
       {!wide && person && <Button icon="back" label="Back" className="back" onClick={() => onOpen()}/>}
       {tabs && <div className="kinds">{tabs}</div>}
       {person && <Chat key={person.id} person={person} kind={shown} onView={onView}/>}
     </main>
   )
+}
+
+/**
+ * The graphics card takes up to a second to learn how to paint this screen, and nothing on the page moves meanwhile.
+ * So it is shown once, too faint to see, before the page itself comes up, and not when the first message arrives:
+ * a cover being saved, one whose picture fades in, one that is there already, and a face.
+ */
+export function Rehearsal() {
+  const [{ people, face }] = useState(() => {
+    const chat = { id: 'none' }
+    const list = ['saving', 'saved', 'saved'].map((status, i) => ({ uid: `none ${i}`, kind: 'none', status, at: i, chat, sender: chat }))
+    const face = Object.assign(document.createElement('canvas'), { width: 256, height: 256 })
+    face.getContext('2d').fillRect(0, 0, 256, 256)
+    return { people: [{ id: chat.id, chat, list }], face: face.toDataURL('image/jpeg') }
+  })
+  return <div className="rehearsal" inert><Inbox people={people} person={people[0]}/><span className="face"><img src={face} alt=""/></span></div>
 }
 
 function People({ people, open, onOpen }) {

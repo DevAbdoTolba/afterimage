@@ -4,7 +4,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { ScrollArea } from '@base-ui/react/scroll-area'
 import { Tabs as BaseTabs } from '@base-ui/react/tabs'
 import { Toast } from '@base-ui/react/toast'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { cloneElement, createContext, useContext, useEffect, useRef, useState } from 'react'
 import GlassSurface, { GlassGroup, GlassLens } from './react-bits/GlassSurface.jsx'
 
 /**
@@ -103,6 +103,19 @@ const media = query => {
 export const useWide = media('(min-width: 901px)') // two columns, dialogs instead of sheets
 export const useRoomy = media('(min-width: 1081px)') // words on the buttons as well
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** What was on screen stays `ms` longer, as it last looked and marked `leaving`, so it can go out and not just vanish. */
+export function Stay({ ms, children }) {
+  const [last, setLast] = useState(children)
+  if (children && children !== last) setLast(children)
+  const gone = !children
+  useEffect(() => {
+    if (!gone) return
+    const end = setTimeout(() => setLast(), still ? 0 : ms)
+    return () => clearTimeout(end)
+  }, [gone])
+  return children || (last && cloneElement(last, { leaving: true }))
+}
 
 const [STILL, MOVING] = [{ moving: false }, { moving: true }]
 /** Slides in from the side on a computer and up from the bottom on a phone. Swipe it away either way. */

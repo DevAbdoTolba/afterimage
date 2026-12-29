@@ -199,7 +199,7 @@ export function createWorld(canvas, { still = false, onPicture } = {}) {
         }
 
         vec3 c = mix(eye, land, smoothstep(0.1, .9, uLow));
-        float pulse = uPulse < 0. ? 0. : exp(-pow((along - uPulse * SPAN * 1.1) / .3, 2.)) * (1. - uPulse);
+        float pulse = uPulse < 0. ? 0. : exp(-pow((along + .7 - uPulse * SPAN * 1.2) / .3, 2.)) * (1. - uPulse);
         c += mix(uGreen, uLight, crest) * pulse * (.2 + crest) * .8;
         gl_FragColor = vec4(finish(c), 1.);
       }`
@@ -286,6 +286,7 @@ export function createWorld(canvas, { still = false, onPicture } = {}) {
 
   const now = { low: 0, mood: 1, lookX: 0, lookY: 0, x: .5, y: .2 }
   const goal = { ...now }
+  const lead = { ...now } // runs ahead of `now`, so that everything sets off as gently as it arrives
   let eye = { x: 0, y: 0, size: 1 } // where the pupil sits on screen when seen from above, in pixels
   let width = 1, height = 1, ratio = 1, detail = 1, last = 0, pulseAt = -1, frame = 0, ready = false, stopped = false
 
@@ -308,7 +309,11 @@ export function createWorld(canvas, { still = false, onPicture } = {}) {
   function draw(step) {
     if (!ready) return
     now.low += Math.sign(goal.low - now.low) * Math.min(Math.abs(goal.low - now.low), step / 2.4)
-    for (const key of ['mood', 'lookX', 'lookY', 'x', 'y']) now[key] += (goal[key] - now[key]) * (1 - Math.exp(-step * 2))
+    for (const key of ['mood', 'lookX', 'lookY', 'x', 'y']) {
+      const share = 1 - Math.exp(-step * 3.6)
+      lead[key] += (goal[key] - lead[key]) * share
+      now[key] += (lead[key] - now[key]) * share
+    }
     if (pulseAt >= 0 && (pulseAt += step / 2.4) > 1) pulseAt = -1
     shared.uTime.value += step * between(.3, 1, now.mood)
     shared.uMood.value = now.mood
@@ -334,7 +339,7 @@ export function createWorld(canvas, { still = false, onPicture } = {}) {
   let slow = 0, seen = 0
   function loop(time) {
     frame = requestAnimationFrame(loop)
-    const busy = now.low !== goal.low || pulseAt >= 0 || Math.abs(goal.lookX - now.lookX) + Math.abs(goal.lookY - now.lookY) > .02
+    const busy = now.low !== goal.low || pulseAt >= 0 || ['mood', 'lookX', 'lookY', 'x', 'y'].some(key => Math.abs(goal[key] - now[key]) > .004)
     const gap = time - last
     if (!busy && gap < 40) return
     last = time
@@ -362,12 +367,12 @@ export function createWorld(canvas, { still = false, onPicture } = {}) {
     /** low: 0 above the eye, 1 down on the field. mood: 1 connected, 0 not. x, y: where the pupil stands on the horizon. */
     go(next) {
       Object.assign(goal, next)
-      if (still) { Object.assign(now, goal); draw(0) }
+      if (still) { Object.assign(now, goal); Object.assign(lead, goal); draw(0) }
     },
     /** Puts the eye behind something on the page: its middle and width, in pixels. */
     hold(spot) { eye = spot; if (still) draw(0) },
     look(x, y) { goal.lookX = x; goal.lookY = y },
-    pulse() { if (!still) pulseAt = 0 },
+    pulse() { if (!still && pulseAt < 0) pulseAt = 0 }, // a wave on its way is never cut off
     stop() { stopped = true; cancelAnimationFrame(frame); watch.disconnect(); renderer.dispose() }
   }
 }

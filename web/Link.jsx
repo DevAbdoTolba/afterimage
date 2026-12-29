@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createCode } from './code.js'
-import { send, useData } from './store.js'
+import { send } from './store.js'
 import { Button, Glass, Icon, Tabs, still } from './ui.jsx'
 import { HELP, STOPPED } from './words.js'
 
 const SHARE = .665 // of the round plate; its corners still clear the edge
 
-/** The code floats in a lens over the pupil. `world` keeps the pupil behind it. */
-export function Link({ world, onBrowse }) {
-  const { state: { phase, qr, code, business, linked }, messages } = useData()
+/** The code floats in a lens over the pupil. `world` keeps the pupil behind it. On its way out the plate closes onto the pupil and lights it. */
+export function Link({ world, state: { phase, qr, code, business, linked }, saved, onBrowse, leaving }) {
   const lens = useRef(null)
   const canvas = useRef(null)
   const drawing = useRef(null)
@@ -18,7 +17,7 @@ export function Link({ world, onBrowse }) {
 
   useEffect(() => {
     const place = () => {
-      const { left, top, width } = lens.current.getBoundingClientRect()
+      const { offsetLeft: left, offsetTop: top, offsetWidth: width } = lens.current // where it rests, even while it moves
       world?.hold({ x: left + width / 2, y: top + width / 2, size: width * .62 })
     }
     place()
@@ -39,10 +38,15 @@ export function Link({ world, onBrowse }) {
     return () => { removeEventListener('pointermove', look); drawing.current.stop() }
   }, [])
   useEffect(() => { if (qr) drawing.current?.show(qr) }, [qr])
-  useEffect(() => drawing.current?.set({ gather: phase === 'linking' || !qr, fade: spent }), [phase, spent, qr])
+  useEffect(() => drawing.current?.set({ gather: leaving || phase === 'linking' || !qr, fade: spent }), [phase, spent, qr, leaving])
+  useEffect(() => {
+    if (!leaving) return
+    const lit = setTimeout(() => world?.pulse(), 380) // the plate has just reached the pupil
+    return () => clearTimeout(lit)
+  }, [world, leaving])
 
   return (
-    <main className="link">
+    <main className="link" inert={leaving}>
       <div className="lens" ref={lens} data-phase={phase}>
         <Glass kind="lens" width="100%" height="100%" radius={400} interactive={!still} intro>
           <div className="plate" role="img" aria-label={qr && !spent ? 'QR code' : title}>
@@ -58,16 +62,16 @@ export function Link({ world, onBrowse }) {
         )}
       </div>
       <div className="words" role="status">
-        <h1>{title}</h1>
-        <p>{(phase === 'stopped' && STOPPED[code]) || help}</p>
+        <div key={phase}>
+          <h1>{title}</h1>
+          <p>{(phase === 'stopped' && STOPPED[code]) || help}</p>
+        </div>
       </div>
-      <div className="which">
-        {!linked && ['starting', 'qr', 'expired'].includes(phase) && (
-          <Tabs label="App on your phone" value={business ? 'business' : 'ordinary'} onChange={app => send('app', { business: app === 'business' })} items={[['ordinary', 'WhatsApp'], ['business', 'WhatsApp Business']]}/>
-        )}
+      <div className="which" data-off={linked || !['starting', 'qr', 'expired'].includes(phase)}>
+        <Tabs label="App on your phone" value={business ? 'business' : 'ordinary'} onChange={app => send('app', { business: app === 'business' })} items={[['ordinary', 'WhatsApp'], ['business', 'WhatsApp Business']]}/>
       </div>
       <footer>
-        {messages.size > 0
+        {saved
           ? <Button icon="photo" onClick={onBrowse}>Open saved messages</Button>
           : <p><span><Icon name="lock"/>Messages are saved only on this computer</span><small>Not made by WhatsApp. It may restrict accounts that use unofficial apps.</small></p>}
       </footer>

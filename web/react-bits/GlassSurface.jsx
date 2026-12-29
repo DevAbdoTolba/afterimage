@@ -4027,6 +4027,8 @@ const placePieces = (sheet, host, shift, dt) => {
     piece.turn = frame.m;
     piece.own = frame === host ? UNIT : times(back, frame.m);
     piece.radius = clamp(settings.borderRadius - frame.edge, 0, Math.min(w, h) / 2);
+    // Afterimage: a new piece has its colour from its first picture. It used to fade in from white.
+    if (!piece.dressed) piece.dressed = Object.assign(piece.coat, coatOf(piece));
     busy = glide(piece.coat, coatOf(piece), dt) || busy;
     busy = flexPiece(piece, settings, shift, dt) || busy;
     for (const lens of piece.lenses) busy = moveLens(piece, lens, dt) || busy;

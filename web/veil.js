@@ -17,6 +17,7 @@ export const veilOf = ({ uid, kind }) => {
 }
 
 const MAKE = {
+  none: async () => veil(paint(4, 5, new OffscreenCanvas(4, 5)), 4, 5), // for the rehearsal in Inbox.jsx
   async photo(src) {
     const image = Object.assign(new Image(), { src })
     await image.decode()

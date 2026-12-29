@@ -58,9 +58,30 @@ body:not([data-ready]) #app > :not(.scene) { opacity: .001 } /* glass does not d
 [data-flat] .scene { background: radial-gradient(circle at 50% 44%, #04161a 19%, #25d366 20%, #07463f 46%, #04161a 80%) }
 /* Dusk keeps everything at the top and the foot readable, whatever the light is doing. */
 .dusk { position: absolute; inset: 0; background: linear-gradient(rgb(4 22 26 / .62), rgb(4 22 26 / .18) 110px, transparent 200px) }
-.dusk::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s var(--out) }
-.dusk[data-screen='link']::after { opacity: 1; background: linear-gradient(transparent 56%, rgb(4 22 26 / .86) 92%) }
-.dusk[data-screen='inbox']::after { opacity: 1; background: linear-gradient(90deg, rgb(4 22 26 / .6) 24%, transparent 66%) }
+.dusk::before, .dusk::after { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.8s }
+.dusk::before { background: linear-gradient(transparent 56%, rgb(4 22 26 / .86) 92%) }
+.dusk::after { background: linear-gradient(90deg, rgb(4 22 26 / .6) 24%, transparent 66%) }
+.dusk[data-screen='link']::before, .dusk[data-screen='inbox']::after { opacity: 1 }
+
+/* ----------------------------------------------------------------- screens */
+
+/* One screen goes out while the camera is already on its way, and the next waits (--late) until it is nearly there. Stay in
+   ui.jsx keeps the one that leaves, marked inert. The code's plate closes onto the pupil and dissolves there, and opens from it. */
+#app > main { transition: opacity .7s var(--late, 0s) }
+.lens, .link :is(.words, .which, footer) { transition: opacity .7s var(--late, 0s) }
+.plate { transition: scale .62s var(--late, 0s) cubic-bezier(.65, 0, .2, 1); will-change: transform } /* its glow is not painted again on the way */
+@starting-style {
+  main:not(.link), .lens, .link :is(.words, .which, footer) { opacity: .001 }
+  .plate { scale: .7 }
+}
+#app:has(> .link[inert]) > main { --late: 1.3s }
+#app:has(> .empty[inert]) > main { --late: .15s }
+#app:has(> main:not(.link)[inert]) > .link { --late: 1.7s }
+
+#app > main[inert]:not(.link) { opacity: .001; transition: opacity .25s }
+.link[inert] :is(.words, .which, footer) { opacity: .001; transition: opacity .25s }
+.link[inert] .lens { opacity: .001; transition: opacity .34s .36s }
+.link[inert] .plate { scale: .7; transition-delay: 0s } /* as wide as the pupil behind it */
 
 /* ---------------------------------------------------------------- controls */
 
@@ -103,7 +124,7 @@ body:not([data-ready]) #app > :not(.scene) { opacity: .001 } /* glass does not d
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 4px; background: var(--green) }
 .status[data-bad='true']::before { background: var(--rose) }
 body:has(.side) .brand { width: calc(var(--side) - 4 * var(--in)) }
-body:has(.side) .status { margin-left: auto }
+body:has(.side) .status { margin-left: auto; animation: fade .7s }
 .bar { position: fixed; z-index: 7; top: var(--line); right: var(--line); display: flex; gap: 10px }
 
 /* The bar of a scrolling list floats over its edge. */
@@ -130,9 +151,11 @@ body:has(.side) .status { margin-left: auto }
 .renew { position: absolute !important; inset: 0; width: max-content !important; margin: auto }
 .lens:has(.renew) .iris { opacity: 0 }
 .words { grid-row: 3 }
+.words > div { animation: fade .45s }
 .words h1 { font-size: 34px; line-height: 40px }
 .words p { text-wrap: balance; margin-top: 6px; font-size: 17px; color: var(--soft) }
 .which { grid-row: 4 }
+.which[data-off='true'] { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s }
 .link footer { grid-row: 5; align-self: end; padding-bottom: var(--line); min-height: 72px; display: flex; align-items: end }
 .link footer p { display: grid; justify-items: center; gap: 4px; font-size: 14px; color: var(--soft) }
 .link footer span { display: flex; align-items: center; gap: 8px }
@@ -200,6 +223,9 @@ body:has(.side) .status { margin-left: auto }
 .why { position: absolute; inset: auto 14px 44px; font-size: 13px; line-height: 18px; text-align: center; text-wrap: balance; color: rgb(255 255 255 / .86) }
 [data-status='withheld'] .mark, [data-status='failed'] .mark { transform: translateY(-18px) }
 [data-status='saving'] .mark { animation: wait 2.6s infinite var(--out) }
+
+.rehearsal .face { position: fixed; inset: 0; margin: auto }
+.rehearsal li:last-child img { animation: none }
 
 .empty { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: 8px; padding: 22dvh 24px 0; text-align: center }
 .empty h1 { font-size: 44px; line-height: 52px }
@@ -361,5 +387,5 @@ body:has(.side) .status { margin-left: auto }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; transition-delay: 0s !important }
+  *, ::before, ::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; transition-delay: 0s !important } /* not .01s: that gives every element a transition, and glass then measures it on the way */
 }

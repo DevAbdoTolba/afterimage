@@ -22,9 +22,9 @@ export const send = (action, body = {}) => fetch(`/api/${action}`, {
 export function connect(onArrive) {
   const events = new EventSource('/api/live')
   const on = (name, handle) => events.addEventListener(name, ({ data: body }) => handle(JSON.parse(body)))
-  on('snapshot', ({ messages, script, ...rest }) => {
-    // Afterimage was updated while this tab stayed open.
-    if (import.meta.env.PROD && !document.querySelector(`script[src="${script}"]`)) return location.reload()
+  // Afterimage was updated while this tab stayed open. Said only on connecting: snapshots also come while the page is in use.
+  on('script', script => { if (import.meta.env.PROD && !document.querySelector(`script[src="${script}"]`)) location.reload() })
+  on('snapshot', ({ messages, ...rest }) => {
     set({ ...rest, messages: new Map(messages.map(message => [message.uid, message])), loaded: true })
   })
   // Many tabs are open. One that nobody looks at gives up its connection until it is looked at again.

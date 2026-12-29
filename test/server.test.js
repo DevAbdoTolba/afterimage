@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,6 +23,8 @@ const ask = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((
 before(async () => {
   writeFileSync(join(dir, 'index.html'), 'page')
   writeFileSync(join(dir, 'clip'), '0123456789')
+  mkdirSync(join(dir, 'assets'))
+  writeFileSync(join(dir, 'assets', 'page.js'), '')
   server = await startServer({
     port: 48700,
     dir,
@@ -78,6 +80,19 @@ test('serves media in ranges, so videos can seek', async () => {
   assert.equal((await part('bytes=50-')).status, 416)
   assert.equal((await ask('/media/abc')).text, '0123456789')
   assert.equal((await ask('/media/nope')).status, 404)
+})
+
+test('names the page once per connection, so that later snapshots do not reload it', async () => {
+  let text = ''
+  const page = request(`${server.url}/api/live`, res => res.on('data', chunk => { text += chunk }))
+  page.end()
+  await new Promise(resolve => setTimeout(resolve, 50))
+  server.emit('snapshot', { hello: 2 })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  page.destroy()
+  assert.deepEqual(text.trim().split('\n\n'), [
+    'event: script\ndata: "/assets/page.js"', 'event: snapshot\ndata: {"hello":1}', 'event: snapshot\ndata: {"hello":2}'
+  ])
 })
 
 test('keeps connections free however many tabs are open', async () => {

@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Activity } from './Activity.jsx'
 import { Eye } from './Eye.jsx'
-import { Inbox, peopleOf } from './Inbox.jsx'
+import { Empty, Inbox, Rehearsal, peopleOf } from './Inbox.jsx'
 import { Link } from './Link.jsx'
 import { MeltItem, MeltMenu } from './Melt.jsx'
 import { connect, now, send, useData } from './store.js'
-import { Button, Confirm, Glass, Scene, Toasts, still, useRoomy, useWide } from './ui.jsx'
+import { Button, Confirm, Glass, Scene, Stay, Toasts, still, useRoomy, useWide } from './ui.jsx'
 import { newPicture } from './react-bits/GlassSurface.jsx'
 import { veilOf } from './veil.js'
 import { Viewer } from './Viewer.jsx'
@@ -24,6 +24,7 @@ function App() {
   const canvas = useRef(null)
   const scene = useRef(null)
   const [world, setWorld] = useState()
+  const [ready, setReady] = useState(false)
   const [browsing, setBrowsing] = useState(false) // looking at saved messages while no phone is linked
   const [open, setOpen] = useState() // the person or group on screen
   const [view, setView] = useState()
@@ -42,11 +43,15 @@ function App() {
     try { made = createWorld(canvas.current, { still, onPicture: newPicture }) } catch { document.body.dataset.flat = '' }
     // Words and glass come up together. Glass resizes its canvas (300 wide until then) once it can draw. That takes
     // a few seconds the very first time, so the page does not wait long: a plain frosted look stands in until then.
+    // The rehearsal has to be over as well: all of it is there, and it has reached the screen because more pictures follow.
     const start = performance.now()
+    let pictures = 0
     const reveal = () => {
       const drawn = [...document.querySelectorAll('.glass-surface__canvas')].some(({ width }) => width !== 300)
-      if (drawn || performance.now() - start > 900) document.body.dataset.ready = ''
-      else setTimeout(reveal, 50)
+      const played = document.querySelectorAll('.rehearsal img').length === 3
+      if ((drawn && played) || performance.now() - start > 900) pictures++
+      if (pictures > 3) setReady(true)
+      else requestAnimationFrame(reveal)
     }
     document.fonts.ready.then(reveal)
     if (!made) return
@@ -55,6 +60,7 @@ function App() {
     if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', look, { passive: true })
     return () => { removeEventListener('pointermove', look); made.stop() }
   }, [])
+  useEffect(() => { if (ready) document.body.dataset.ready = '' }, [ready])
   useEffect(() => {
     if (!world || !screen) return
     world.go({ low: screen === 'link' ? 0 : 1, mood: ['offline', 'stopped', 'gone'].includes(state.phase) ? 0 : 1, x: wide && !empty ? .72 : .5, y: empty ? .34 : wide ? .21 : .18 })
@@ -91,8 +97,10 @@ function App() {
   return <>
     <div ref={scene} className="scene" aria-hidden="true"><canvas ref={canvas}/><div className="dusk" data-screen={screen}/></div>
     <Scene.Provider value={scene}>
-    {screen === 'link' && <Link world={world} onBrowse={() => setBrowsing(true)}/>}
-    {screen === 'inbox' && <Inbox people={people} person={person} onOpen={setOpen} onView={show}/>}
+    {!ready && <Rehearsal/>}
+    <Stay ms={700}>{screen === 'link' && <Link world={world} state={state} saved={!empty} onBrowse={() => setBrowsing(true)}/>}</Stay>
+    <Stay ms={260}>{screen === 'inbox' && empty && <Empty/>}</Stay>
+    <Stay ms={260}>{screen === 'inbox' && !empty && <Inbox people={people} person={person} onOpen={setOpen} onView={show}/>}</Stay>
 
     <div className="brand">
       <Eye awake={!bad}/>
